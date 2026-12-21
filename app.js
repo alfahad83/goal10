@@ -1,9 +1,9 @@
-import { CHANNELS, LEAGUES, GROUPS, TEAM_AR, TEAM_LEAGUE } from './data.js?v=20';
-import { arTeam } from './info.js?v=20';
-import { makePlayer, squadPhotos } from './player.js?v=20';
-import { makeTransfers } from './transfers.js?v=20';
-import TN, { key as tkey, ID as TID } from './tnames.js?v=20';
-import * as S5 from './s365.js?v=20';
+import { CHANNELS, LEAGUES, GROUPS, TEAM_AR, TEAM_LEAGUE } from './data.js?v=21';
+import { arTeam } from './info.js?v=21';
+import { makePlayer, squadPhotos } from './player.js?v=21';
+import { makeTransfers } from './transfers.js?v=21';
+import TN, { key as tkey, ID as TID } from './tnames.js?v=21';
+import * as S5 from './s365.js?v=21';
 const API = 'https://site.api.espn.com/apis';
 const SITE = API + '/site/v2/sports/soccer/';
 const POLL = 20000;
@@ -175,6 +175,9 @@ function dayStrip() {
   return `<div class="strip"><div class="days" role="group" aria-label="اختر اليوم">${[-3, -2, -1, 0, 1, 2, 3].map(n => { const k = addDays(state.day, n), d = fromKey(k); return `<button data-day="${k}" ${n === 0 ? 'aria-current="date"' : ''}><span>${names[k] || fDay(d)}</span><b>${fDM(d)}</b></button>`; }).join('')}</div>
   <label class="pick" title="اختر تاريخًا">${ic('cal')}<span class="vh">اختر تاريخًا</span><input type="date" id="pick" value="${state.day}"></label></div>`;
 }
+// ترتيب البطولات في مباريات كل يوم: السعودية، ثم إنجلترا وإسبانيا وإيطاليا وفرنسا وألمانيا (الدوري ثم كؤوس البلد)، ثم بقية البطولات، ثم الخليجية، ثم العربية
+const DAY_RANK = l => l.g === 'ksa' ? 0 : l.g === 'gulf' ? 7 : l.g === 'arab' ? 8 : ({ eng: 1, esp: 2, ita: 3, fra: 4, ger: 5 })[l.id.split('.')[0]] ?? 6;
+const DAY_ORDER = LEAGUES.map((l, i) => [l, i]).sort((a, b) => DAY_RANK(a[0]) - DAY_RANK(b[0]) || a[1] - b[1]).map(x => x[0]);
 async function vHome() {
   const day = state.day, me = token; let bad = 0, done = false;
   const draw = () => {
@@ -183,7 +186,7 @@ async function vHome() {
     const ms = state.live ? [...events.values()].filter(live).sort(sortM) : all, favM = ms.filter(isFav);
     let body = '';
     if (favM.length) body += card('فرقي المفضلة', favM.map(m => row(m, { lg: true })).join(''), { icon: ic('star', 'on') });
-    for (const l of LEAGUES) {
+    for (const l of DAY_ORDER) {
       const g = ms.filter(m => m.lg === l.id);
       if (g.length) body += card(`<a href="#/league/${l.id}">${l.name}</a>`, g.map(m => row(m)).join(''), { sub: l.country, icon: lgLogo(l.id), more: l.cup ? '' : `<a class="more" href="#/league/${l.id}/table" aria-label="ترتيب ${l.name}">الترتيب ${ic('next')}</a>` });
     }
@@ -768,10 +771,10 @@ document.addEventListener('change', e => { if (e.target.id === 'myt') { store.se
 const barColor = () => { $('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--brand').trim(); };
 barColor();
 nav();
-import('./names.js?v=20').then(m => { AR = m.default; render(route.fresh); }, () => { /* تبقى الأسماء بالإنجليزية */ });
-import('./tokens.js?v=20').then(m => { TOK = m.default; render(route.fresh); }, () => {});
+import('./names.js?v=21').then(m => { AR = m.default; render(route.fresh); }, () => { /* تبقى الأسماء بالإنجليزية */ });
+import('./tokens.js?v=21').then(m => { TOK = m.default; render(route.fresh); }, () => {});
 // فهرس الأسماء الإنجليزية وصفحات ويكيبيديا إلى رقم اللاعب، لربط صفقات الانتقالات بصفحات اللاعبين
-Promise.all([import('./ids.js?v=20'), import('./people.js?v=20')]).then(([a, b]) => { const link = {}; for (const [id, t] of Object.entries(b.default)) if (!t.startsWith('ar:')) link[t] = id; IDX = { name: a.default, link }; if (route.name === 'transfers') render(true); }, () => {});
+Promise.all([import('./ids.js?v=21'), import('./people.js?v=21')]).then(([a, b]) => { const link = {}; for (const [id, t] of Object.entries(b.default)) if (!t.startsWith('ar:')) link[t] = id; IDX = { name: a.default, link }; if (route.name === 'transfers') render(true); }, () => {});
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !/Goal10App/.test(navigator.userAgent)) navigator.serviceWorker.register('sw.js');
 // نؤخر فتح الفريق لحظة قصيرة حتى يظهر أثر الضغط
 main.addEventListener('click', e => {
