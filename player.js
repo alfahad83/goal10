@@ -1,5 +1,5 @@
 // صفحة اللاعب: البيانات والإحصائيات والمباريات من ESPN، والصورة والمسيرة والألقاب من ويكيبيديا وويكيميديا كومنز.
-import { COMPS, NATIONS, arTeam } from './info.js?v=21';
+import { COMPS, NATIONS, arTeam } from './info.js?v=22';
 const WEB = 'https://site.web.api.espn.com/apis/common/v3/sports/soccer/', CORE = 'https://sports.core.api.espn.com/v2/sports/soccer/';
 
 /* ---------- جلب ---------- */
@@ -22,7 +22,7 @@ async function pool(list, n, fn) { const out = []; let i = 0; await Promise.all(
 /* ---------- ويكيبيديا ---------- */
 const api = (lang, p) => `https://${lang}.wikipedia.org/w/api.php?` + new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', origin: '*', redirects: '1', ...p });
 async function wikiPage(id, a) {
-  const { default: IDX } = await import('./people.js?v=21').catch(() => ({ default: {} }));
+  const { default: IDX } = await import('./people.js?v=22').catch(() => ({ default: {} }));
   const known = IDX[id], lang = known?.startsWith('ar:') ? 'ar' : 'en';
   const q = titles => pull(api(lang, { prop: 'revisions|pageimages', rvprop: 'content', rvslots: 'main', piprop: 'thumbnail|name', pithumbsize: '500', pilicense: 'free', titles }));
   const open = p => { const t = p?.revisions?.[0]?.slots?.main?.content; return t ? { lang, title: p.title, text: t, thumb: p.thumbnail?.source, file: p.pageimage } : null; };
@@ -178,7 +178,7 @@ export function makePlayer(h) {
 
   /* ---------- اللاعبون القدامى والمعتزلون (من ويكي بيانات وويكيبيديا) ---------- */
   let LEG = null;
-  const legends = () => LEG ??= import('./legends.js?v=21').then(m => m.default.map(([q, ar, en, arw, sl, b, d, nat, pos, bd, dd]) => ({ q, ar, en, arw, sl, b, d, nat, pos, bd, dd })));
+  const legends = () => LEG ??= import('./legends.js?v=22').then(m => m.default.map(([q, ar, en, arw, sl, b, d, nat, pos, bd, dd]) => ({ q, ar, en, arw, sl, b, d, nat, pos, bd, dd })));
   const life = x => x.d ? `${x.b} - ${x.d}` : `مواليد ${x.b}`;
   // صور مجموعة من اللاعبين بطلب واحد لكل 50
   const shots = new Map();
@@ -339,7 +339,7 @@ export function makePlayer(h) {
     if (PF.has(id)) return PF.get(id);
     let o;
     if (/^Q\d+$/.test(id)) { const x = (await legends()).find(y => y.q === id); if (!x) return null; o = { id, ar: x.ar, title: x.en, nat: x.nat, pos: x.pos, b: x.b, d: x.d, href: `#/legend/${id}`, x }; }
-    else { const { default: IDX } = await import('./people.js?v=21'), t = IDX[id]; if (!t) return null; o = { id, ar: h.nameOf(id) || t.replace(/^ar:/, '').replace(/ \(.*\)$/, ''), title: t.startsWith('ar:') ? '' : t, href: `#/player/${id}` }; }
+    else { const { default: IDX } = await import('./people.js?v=22'), t = IDX[id]; if (!t) return null; o = { id, ar: h.nameOf(id) || t.replace(/^ar:/, '').replace(/ \(.*\)$/, ''), title: t.startsWith('ar:') ? '' : t, href: `#/player/${id}` }; }
     o.en = (o.title || '').replace(/ \(.*\)$/, '');
     if (o.title) {
       const p = (await pull(api('en', { prop: 'revisions|pageimages', rvprop: 'content', rvslots: 'main', piprop: 'thumbnail', pithumbsize: '400', pilicense: 'free', titles: o.title })))?.query?.pages?.[0];
@@ -479,7 +479,7 @@ export function makePlayer(h) {
 document.addEventListener('change', e => { if (e.target.matches?.('select[data-go]')) location.hash = e.target.value; });
 // صور قائمة الفريق في طلب واحد
 export async function squadPhotos(ids) {
-  const { default: IDX } = await import('./people.js?v=21'), out = {}, by = { en: {}, ar: {} };
+  const { default: IDX } = await import('./people.js?v=22'), out = {}, by = { en: {}, ar: {} };
   for (const id of ids) if (IDX[id]) { const ar = IDX[id].startsWith('ar:'); by[ar ? 'ar' : 'en'][IDX[id].replace(/^ar:/, '')] = id; }
   for (const lang of ['en', 'ar']) { const t = Object.keys(by[lang]); for (let i = 0; i < t.length; i += 50) { const q = (await pull(api(lang, { prop: 'pageimages', piprop: 'thumbnail', pithumbsize: '120', pilimit: '50', pilicense: 'free', titles: t.slice(i, i + 50).join('|') })))?.query, to = {}; for (const x of q?.redirects || []) to[x.to] = x.from; for (const p of q?.pages || []) if (p.thumbnail) { const id = by[lang][p.title] || by[lang][to[p.title]]; if (id) out[id] = p.thumbnail.source; } } }
   return out;

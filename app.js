@@ -1,9 +1,9 @@
-import { CHANNELS, LEAGUES, GROUPS, TEAM_AR, TEAM_LEAGUE } from './data.js?v=21';
-import { arTeam } from './info.js?v=21';
-import { makePlayer, squadPhotos } from './player.js?v=21';
-import { makeTransfers } from './transfers.js?v=21';
-import TN, { key as tkey, ID as TID } from './tnames.js?v=21';
-import * as S5 from './s365.js?v=21';
+import { CHANNELS, LEAGUES, GROUPS, TEAM_AR, TEAM_LEAGUE } from './data.js?v=22';
+import { arTeam } from './info.js?v=22';
+import { makePlayer, squadPhotos } from './player.js?v=22';
+import { makeTransfers } from './transfers.js?v=22';
+import TN, { key as tkey, ID as TID } from './tnames.js?v=22';
+import * as S5 from './s365.js?v=22';
 const API = 'https://site.api.espn.com/apis';
 const SITE = API + '/site/v2/sports/soccer/';
 const POLL = 20000;
@@ -61,7 +61,7 @@ function cached(url, ttl) {
 const events = new Map();             // id -> مباراة
 const logos = store.get('logos', {}); // بطولة -> شعار
 const monthsAt = new Map();           // "lg|yyyymm" -> وقت آخر تحميل
-const flashes = new Map();
+const flashes = new Map(), gside = new Map(); // آخر هدف لكل مباراة، ومن سجّله
 const DEAD = new Set(['STATUS_POSTPONED', 'STATUS_CANCELED', 'STATUS_ABANDONED', 'STATUS_SUSPENDED']);
 
 function norm(e, lg) {
@@ -80,7 +80,7 @@ function ingest(json, lg) {
     let m; try { m = norm(e, lg); } catch { continue; }
     const o = events.get(m.id);
     if (o && m.state === 'in')
-      for (const s of ['home', 'away']) if (+m[s].score > +(o[s].score || 0)) { flashes.set(m.id, Date.now()); announce(m, s); }
+      for (const s of ['home', 'away']) if (+m[s].score > +(o[s].score || 0)) { flashes.set(m.id, Date.now()); gside.set(m.id, s); announce(m, s); }
     events.set(m.id, m);
   }
 }
@@ -92,7 +92,7 @@ function ingest365(j, lg) {
   for (const g of j.games || []) {
     if (g.competitionId !== LG[lg].s365) continue;
     const m = S5.norm(g, lg), o = events.get(m.id); team365(m.home, lg); team365(m.away, lg);
-    if (o && m.state === 'in') for (const s of ['home', 'away']) if (+m[s].score > +(o[s].score || 0)) { flashes.set(m.id, Date.now()); announce(m, s); }
+    if (o && m.state === 'in') for (const s of ['home', 'away']) if (+m[s].score > +(o[s].score || 0)) { flashes.set(m.id, Date.now()); gside.set(m.id, s); announce(m, s); }
     events.set(m.id, m);
   }
 }
@@ -150,11 +150,13 @@ const lead = (a, b) => { const x = parseFloat(a), y = parseFloat(b); return isNa
 const scCls = (m, k) => played(m) ? lead(m[k].score, m[k === 'home' ? 'away' : 'home'].score) : '';
 function row(m, { date = false, lg = false } = {}) {
   const fl = Date.now() - (flashes.get(m.id) || 0) < 15000;
-  const sc = t => `<b class="${scCls(m, t === m.home ? 'home' : 'away')}">${esc(t.score ?? 0)}</b>`;
+  const pop = Date.now() - (flashes.get(m.id) || 0) < 4000 && gside.get(m.id);
+  const sc = t => { const k = t === m.home ? 'home' : 'away'; return `<b class="${scCls(m, k)}${pop === k ? ' pop' : ''}">${esc(t.score ?? 0)}</b>`; };
+  const mn = live(m) && !ST[m.st] ? parseInt(m.clock) : NaN, soon = m.state === 'pre' && !m.tbd && m.date - Date.now() > 0 && m.date - Date.now() < 6 * 3600e3;
   const subs = [date && `<span>${fDay(m.date)} ${fDM(m.date)}</span>`, lg && `<span>${LG[m.lg].short}</span>`, m.state !== 'post' && chTag(chan(m))].filter(Boolean);
   return `<a class="row ${live(m) ? 'is-live' : ''} ${fl ? 'flash' : ''}" href="#/match/${m.lg}/${m.id}">
     <span class="t h"><span class="n">${esc(tname(m.home))}</span>${reds(m.home)}${crest(m.home)}</span>
-    <span class="mid">${played(m) ? `<span class="sc">${sc(m.home)}<i>-</i>${sc(m.away)}</span><span class="st"><bdi dir="${live(m) && !ST[m.st] ? 'ltr' : 'rtl'}">${esc(statusText(m))}</bdi>${m.home.pens != null ? ` ${m.home.pens} - ${m.away.pens}` : ''}</span>` : `<span class="tm ${DEAD.has(m.st) ? 'dead' : ''}">${statusText(m)}</span>`}</span>
+    <span class="mid">${played(m) ? `<span class="sc">${sc(m.home)}<i>-</i>${sc(m.away)}</span><span class="st"><bdi dir="${live(m) && !ST[m.st] ? 'ltr' : 'rtl'}">${esc(statusText(m))}</bdi>${m.home.pens != null ? ` ${m.home.pens} - ${m.away.pens}` : ''}</span>${mn > 0 ? `<i class="lbar" style="--p:${Math.min(100, Math.round(mn / 90 * 100))}%"></i>` : ''}` : `<span class="tm ${DEAD.has(m.st) ? 'dead' : ''}">${statusText(m)}</span>${soon ? `<small class="cd" data-t="${+m.date}"></small>` : ''}`}</span>
     <span class="t a">${crest(m.away)}${reds(m.away)}<span class="n">${esc(tname(m.away))}</span></span>
     ${subs.length ? `<span class="sub">${subs.join('')}</span>` : ''}
   </a>`;
@@ -200,7 +202,7 @@ async function vHome() {
       }
     }
     paint(`<h1 class="vh">مباريات ${fLong(fromKey(day))}</h1>${dayStrip()}
-      <div class="cols"><div class="list"><div class="bar"><button class="chip" data-act="live" aria-pressed="${state.live}"><i></i>مباشر الآن <b>${liveN}</b></button><span class="cnt">${all.length ? matchesN(all.length) : ''}</span></div>${day === key(new Date()) && !state.live ? `<div id="hero">${heroHtml}</div>` : ''}${body}${day === key(new Date()) && !state.live ? `<div id="otd">${otdHtml}</div>` : ''}</div>
+      <div class="cols"><div class="list"><div class="bar"><button class="chip${liveN ? " pulse" : ""}" data-act="live" aria-pressed="${state.live}"><i></i>مباشر الآن <b>${liveN}</b></button><span class="cnt">${all.length ? matchesN(all.length) : ''}</span></div>${day === key(new Date()) && !state.live ? `<div id="hero">${heroHtml}</div>` : ''}${body}${day === key(new Date()) && !state.live ? `<div id="otd">${otdHtml}</div>` : ''}</div>
       <aside class="side" aria-label="الترتيب والهدافون">${sideHtml}</aside></div>`);
   };
   draw();
@@ -675,7 +677,13 @@ function paint(h) {
   const a = document.activeElement; let k = '';
   if (a && main.contains(a)) { const f = ['href', 'data-act', 'data-day', 'data-fav'].find(x => a.hasAttribute(x)); if (f) k = `[${f}="${CSS.escape(a.getAttribute(f))}"]`; }
   const sx = [...main.querySelectorAll(SCROLLERS)].map(e => e.scrollLeft);
+  const dayMove = route.name === 'home' && paint.day && paint.day !== state.day ? (state.day > paint.day ? 1 : -1) : 0;
+  const enter = route.fresh;
   painted = h; main.innerHTML = h;
+  if (enter) { main.querySelectorAll('.card').forEach((c, i) => { c.classList.add('in'); c.style.animationDelay = Math.min(i, 8) * 55 + 'ms'; c.addEventListener('animationend', () => { c.classList.remove('in'); c.style.animationDelay = ''; }, { once: true }); }); }
+  if (dayMove) main.querySelector('.days')?.classList.add(dayMove > 0 ? 'go-n' : 'go-p');
+  if (route.name === 'home') paint.day = state.day;
+  countdown();
   main.querySelectorAll(SCROLLERS).forEach((e, i) => {
     if (!route.fresh && sx[i] != null) { e.scrollLeft = sx[i]; return; }
     const c = e.querySelector('[aria-current]'); if (!c) return;
@@ -699,8 +707,22 @@ function nav() {
   document.querySelectorAll('[data-nav]').forEach(a => a.dataset.nav === (['team', 'player', 'legend', 'legends', 'compare'].includes(route.name) ? 'teams' : route.name === 'league' ? 'leagues' : route.name) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   const page = route.name + (route.name === 'league' || route.name === 'teams' || route.name === 'transfers' || route.name === 'play' ? '' : route.name === 'player' ? args[0] : args[1] || ''); if (page !== prevPage) scrollTo(0, 0); prevPage = page;
   render(true); if (route.name === 'home') { loadSide(); loadHero(); loadOtd(); }
+  navInd();
 }
 addEventListener('hashchange', nav);
+// العد التنازلي للمباريات القريبة، يُحدَّث كل ثانية دون إعادة رسم الصفحة
+function countdown() {
+  for (const e of main.querySelectorAll('.cd')) { const d = Math.max(0, Math.floor((+e.dataset.t - Date.now()) / 1000)); e.textContent = d ? 'بعد ' + [Math.floor(d / 3600), Math.floor(d % 3600 / 60), d % 60].map((v, i) => i ? String(v).padStart(2, '0') : v).join(':') : 'تبدأ الآن'; }
+}
+setInterval(countdown, 1000);
+// مؤشر القائمة الرئيسية ينزلق إلى القسم الحالي
+function navInd() {
+  const n = $('.nav'), a = n?.querySelector('[aria-current]'); if (!n) return;
+  let i = n.querySelector('.nind'); if (!i) { i = document.createElement('span'); i.className = 'nind'; n.append(i); }
+  if (!a) { i.style.opacity = 0; return; }
+  i.style.opacity = 1; i.style.width = a.offsetWidth + 'px'; i.style.transform = `translateX(${a.offsetLeft}px)`;
+}
+addEventListener('resize', navInd);
 let busy = false, ticks = 0;
 let today0 = key(new Date());
 async function tick() {
@@ -725,12 +747,12 @@ function stamp() {
   const e = $('#stamp'); e.classList.toggle('bad', failing);
   $('span', e).textContent = failing ? (lastOk ? `تعذر التحديث، آخر بيانات ${fTime(lastOk)}` : 'لا يوجد اتصال بالمصدر') : `تحديث تلقائي، آخره ${fTime(lastOk)}`;
 }
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(announce.t); announce.t = setTimeout(() => t.classList.remove('on'), 4000); }
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.remove('goal'); t.classList.add('on'); clearTimeout(announce.t); announce.t = setTimeout(() => t.classList.remove('on'), 4000); }
 function announce(m, s) {
   const t = $('#toast');
   t.innerHTML = `${ic('ball')}<a href="#/match/${m.lg}/${m.id}"><b>هدف! ${esc(tname(m[s]))}</b><span>${esc(tname(m.home))} ${esc(m.home.score)} - ${esc(m.away.score)} ${esc(tname(m.away))}</span></a>`;
   if (isFav(m) && document.hidden && store.get('notify', false) && 'Notification' in window && Notification.permission === 'granted') try { new Notification(`هدف! ${tname(m[s])}`, { body: `${tname(m.home)} ${m.home.score} - ${m.away.score} ${tname(m.away)}`, tag: 'g' + m.id, icon: 'icon.svg' }); } catch { /* بعض المتصفحات تمنعها خارج عامل الخدمة */ }
-  t.classList.add('on'); clearTimeout(announce.t); announce.t = setTimeout(() => t.classList.remove('on'), 7000);
+  t.classList.remove('goal'); void t.offsetWidth; t.classList.add('on', 'goal'); clearTimeout(announce.t); announce.t = setTimeout(() => t.classList.remove('on', 'goal'), 7000);
 }
 
 /* ---------- البحث ---------- */
@@ -770,11 +792,11 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => { if (e.target.id === 'myt') { store.set('myteam', e.target.value); loadHero(); } if (e.target.id === 'plg' && e.target.value) location.hash = '#/play/predict/' + e.target.value; if (e.target.id === 'pick' && e.target.value) { state.day = e.target.value; state.live = false; render(true); } });
 const barColor = () => { $('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--brand').trim(); };
 barColor();
-nav();
-import('./names.js?v=21').then(m => { AR = m.default; render(route.fresh); }, () => { /* تبقى الأسماء بالإنجليزية */ });
-import('./tokens.js?v=21').then(m => { TOK = m.default; render(route.fresh); }, () => {});
+nav(); document.fonts?.ready.then(navInd); addEventListener("load", navInd);
+import('./names.js?v=22').then(m => { AR = m.default; render(route.fresh); }, () => { /* تبقى الأسماء بالإنجليزية */ });
+import('./tokens.js?v=22').then(m => { TOK = m.default; render(route.fresh); }, () => {});
 // فهرس الأسماء الإنجليزية وصفحات ويكيبيديا إلى رقم اللاعب، لربط صفقات الانتقالات بصفحات اللاعبين
-Promise.all([import('./ids.js?v=21'), import('./people.js?v=21')]).then(([a, b]) => { const link = {}; for (const [id, t] of Object.entries(b.default)) if (!t.startsWith('ar:')) link[t] = id; IDX = { name: a.default, link }; if (route.name === 'transfers') render(true); }, () => {});
+Promise.all([import('./ids.js?v=22'), import('./people.js?v=22')]).then(([a, b]) => { const link = {}; for (const [id, t] of Object.entries(b.default)) if (!t.startsWith('ar:')) link[t] = id; IDX = { name: a.default, link }; if (route.name === 'transfers') render(true); }, () => {});
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !/Goal10App/.test(navigator.userAgent)) navigator.serviceWorker.register('sw.js');
 // نؤخر فتح الفريق لحظة قصيرة حتى يظهر أثر الضغط
 main.addEventListener('click', e => {

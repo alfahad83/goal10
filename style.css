@@ -242,3 +242,31 @@ h1,h2,h3,.logo,.nav,.sc,.tm,.big,.tabs,.ppl strong,.sq caption,.chl b,.bt a>b,.b
 .cv{font:800 18px Cairo,sans-serif;text-align:center}.cv.win{color:#0f9d58}.cb{height:10px;border-radius:5px;background:var(--soft);display:flex;overflow:hidden}.cb i{width:var(--w);background:color-mix(in srgb,var(--mut) 45%,transparent);border-radius:5px}.cb i.win{background:#0f9d58}.cb:not(.r){justify-content:flex-end}.cb.r{justify-content:flex-start}
 @media(max-width:720px){.cmhs{grid-template-columns:1fr;}.vs{justify-self:center}.cml li{grid-template-columns:40px 1fr 1fr 40px;row-gap:4px}.cml li>b{grid-column:1/-1;grid-row:1}.cml .cb,.cml li .cv{grid-row:2}.cv{font-size:16px}}
 .pch{direction:ltr}
+/* ---------- الحركة ---------- */
+@keyframes rise{from{opacity:0;transform:translateY(16px) scale(.985)}to{opacity:1;transform:none}}
+.card.in{animation:rise .5s cubic-bezier(.2,.8,.2,1) both}
+@keyframes dn{from{opacity:.2;transform:translateX(-36px)}to{opacity:1;transform:none}}@keyframes dp{from{opacity:.2;transform:translateX(36px)}to{opacity:1;transform:none}}
+@keyframes dpop{0%{transform:scale(.82)}60%{transform:scale(1.06)}100%{transform:none}}
+.days.go-n button{animation:dn .4s cubic-bezier(.2,.8,.2,1)}.days.go-p button{animation:dp .4s cubic-bezier(.2,.8,.2,1)}
+.days.go-n button[aria-current],.days.go-p button[aria-current]{animation:dpop .5s cubic-bezier(.3,1.5,.5,1)}
+.days button{transition:background .25s,color .25s}
+@keyframes ring{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--live) 60%,transparent)}100%{box-shadow:0 0 0 9px transparent}}
+.chip.pulse i{animation:ring 1.5s ease-out infinite}.chip[aria-pressed=true].pulse i{animation-name:ringw}@keyframes ringw{0%{box-shadow:0 0 0 0 #fff9}100%{box-shadow:0 0 0 9px #fff0}}
+.is-live .st::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--live);margin-inline-end:5px;vertical-align:middle;animation:ring 1.5s ease-out infinite}
+.lbar{display:block;width:62px;height:3px;margin:5px auto 0;border-radius:3px;background:var(--line);overflow:hidden}.lbar::after{content:"";display:block;height:100%;width:var(--p);background:var(--live);border-radius:3px;transition:width 1s linear}
+@keyframes pop{0%{transform:scale(1)}35%{transform:scale(1.6)}70%{transform:scale(.92)}100%{transform:scale(1)}}
+.sc b{display:inline-block}.sc b.pop{animation:pop .7s cubic-bezier(.3,1.4,.5,1)}
+.cd{display:block;font-size:11.5px;color:var(--mut);font-variant-numeric:tabular-nums;margin-top:2px}
+.row{transition:background .2s,transform .25s cubic-bezier(.2,.8,.2,1)}@media(hover:hover){.row:hover{transform:translateX(-4px)}}
+.crest,.lgl{transition:transform .3s cubic-bezier(.3,1.5,.5,1)}@media(hover:hover){.row:hover .crest{transform:scale(1.12)}}
+.nav{position:relative}.nav a,.nav a[aria-current]{box-shadow:none}
+.nind{position:absolute;bottom:0;left:0;height:3px;border-radius:3px 3px 0 0;background:var(--sun);pointer-events:none;transition:transform .45s cubic-bezier(.3,1.35,.5,1),width .3s,opacity .2s}
+.nav .ic{transition:transform .35s cubic-bezier(.3,1.6,.5,1)}.nav a[aria-current] .ic{transform:translateY(-2px) scale(1.14)}
+@media(max-width:720px){.nav{position:fixed}.nind{top:0;bottom:auto;border-radius:0 0 3px 3px}}
+#toast.goal{transition-timing-function:cubic-bezier(.3,1.5,.5,1)}@keyframes spin{to{transform:rotate(360deg)}}#toast.goal .ic{animation:spin .9s cubic-bezier(.2,.8,.2,1)}
+@keyframes logoin{0%{transform:rotate(-200deg) scale(.4);opacity:0}100%{transform:none;opacity:1}}
+.logo .mk{animation:logoin .8s cubic-bezier(.3,1.3,.5,1);transition:transform .5s cubic-bezier(.3,1.6,.5,1)}.logo:hover .mk{transform:rotate(-14deg) scale(1.08)}
+.chip,.btn,.tabs a{transition:background .2s,color .2s,transform .15s}.chip:active,.btn:active,.days button:active{transform:scale(.96)}
+@media(prefers-reduced-motion:reduce){.card.in,.days button,.sc b.pop,.chip i,.is-live .st::before,.logo .mk{animation:none!important}.nind,.row{transition:none!important}}
+@media(min-width:721px) and (max-width:1140px){.nav a{padding-inline:8px;gap:5px;font-size:14px}.nav .ic{width:18px;height:18px}}
+@media(min-width:721px) and (max-width:900px){.nav a span{display:none}.nav a{padding-inline:14px}}
